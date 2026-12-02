@@ -5,7 +5,7 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { Account, AuditLog, Budget, Category, CreditCard, Debt, Goal, RateLimit, Recurrence, SavingsBox, Session, Transaction, User } from "@/models";
+import { Account, AuditLog, Budget, Category, CreditCard, Debt, Goal, Investment, RateLimit, Recurrence, SavingsBox, Session, Transaction, User } from "@/models";
 import { verifyPassword } from "@/modules/auth/password";
 import { rateLimit } from "@/modules/auth/rate-limit";
 
@@ -18,11 +18,11 @@ export const deleteAccountSchema = z.object({
 export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;
 
 /** Todas as coleções com dados do usuário (exceto o próprio usuário, removido por último). */
-const USER_COLLECTIONS = [Transaction, Recurrence, Budget, Debt, Goal, SavingsBox, CreditCard, Category, Account, AuditLog, Session] as unknown as mongoose.Model<unknown>[];
+const USER_COLLECTIONS = [Transaction, Recurrence, Budget, Debt, Goal, Investment, SavingsBox, CreditCard, Category, Account, AuditLog, Session] as unknown as mongoose.Model<unknown>[];
 
 /**
  * Exclui definitivamente a conta e TODO o histórico do usuário: movimentações, contas, cartões,
- * dívidas, objetivos, caixinhas, categorias, limites, recorrências, anexos, auditoria e sessões.
+ * dívidas, objetivos, investimentos, caixinhas, categorias, limites, recorrências, anexos, auditoria e sessões.
  * Exige a senha atual. O usuário é removido por último: se algo falhar no meio, a operação pode
  * ser repetida com segurança. O e-mail fica livre para um novo cadastro.
  */

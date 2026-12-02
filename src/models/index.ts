@@ -10,4 +10,5 @@ export * from "./CreditCard";
 export * from "./Debt";
 export * from "./SavingsBox";
 export * from "./Goal";
+export * from "./Investment";
 export * from "./AuditLog";

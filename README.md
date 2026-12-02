@@ -6,7 +6,7 @@
 ![MongoDB](https://img.shields.io/badge/MongoDB-8-green)
 
 **Gestão financeira pessoal completa** — receitas, despesas, contas, cartões de crédito, dívidas, limites de gastos,
-recorrências, objetivos, caixinhas, calendário e relatórios com insights automáticos, em uma interface minimalista
+recorrências, objetivos, caixinhas, investimentos, calendário e relatórios com insights automáticos, em uma interface minimalista
 inspirada em dashboards SaaS premium.
 
 Não é um protótipo: todos os dados são persistidos no MongoDB, com autenticação real, regras de negócio no servidor,
@@ -50,6 +50,7 @@ validação em todas as entradas e testes automatizados dos fluxos financeiros.
 | **Dívidas** | Empréstimos, financiamentos, compras parceladas, dívidas pessoais e acordos; valor total, pago, saldo devedor, parcelas, juros, parcelas já pagas antes do cadastro, pagamento de parcelas, **amortização extra** (reduz prazo), atrasos, previsão de quitação e comprometimento mensal. |
 | **Objetivos** | Valor desejado e acumulado, datas, prioridade, categoria, status, barra/anel de progresso, aporte mensal necessário e **previsão de conclusão baseada no ritmo real de aportes**. Pode ser vinculado a uma caixinha ou receber aportes manuais. |
 | **Caixinhas** | Reservas independentes com meta, **saldo inicial** (para cadastrar uma reserva que já existia), depósitos e resgates a partir de contas, histórico e estorno. Movimentações de caixinha **não contam como receita/despesa**. |
+| **Investimentos** | Cadastro manual de posições em renda fixa, Tesouro Direto, ações, fundos, FIIs, cripto e previdência. A carteira resume valor aplicado, valor atual e rentabilidade das posições ativas. Para ações e FIIs, informe ticker, quantidade e preço médio para comparar a compra com a **cotação da brapi**. |
 | **Calendário** | Grade mensal (lista no mobile) com contas a vencer, pagas e atrasadas, receitas previstas e recebidas, faturas, parcelas de cartão, parcelas de dívida e recorrências, com cores e legenda por tipo/status. |
 | **Relatórios** | Resultado financeiro, taxa de economia, evolução patrimonial, maiores e menores gastos, comparativo mensal por categoria, fixos × variáveis, recorrentes, gastos extraordinários, previsão dos próximos 3 meses, comprometimento da renda, dívidas e projeção de quitação, evolução dos objetivos e **inteligência financeira**. Exportação **CSV** (movimentações e resumo) e **PDF** (impressão otimizada). |
 | **Configurações** | Dados pessoais, alteração de senha (encerra as outras sessões), moeda (BRL padrão), formato de data, fuso horário, limiares de alerta, antecedência de avisos de vencimento, gerenciamento de sessões ativas e **exclusão definitiva da conta** (apaga todo o histórico, com senha e confirmação). |
@@ -158,13 +159,14 @@ apenas esse usuário. Por ter senha pública, ele é **bloqueado quando `NODE_EN
 ## Variáveis de ambiente
 
 Copie `.env.example` para `.env.local` (desenvolvimento) ou configure no seu provedor/compose. Só **`MONGODB_URI`** é
-obrigatória — não há chaves secretas a gerar: as sessões ficam no próprio banco.
+obrigatória para iniciar a aplicação.
 
 | Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
 | `MONGODB_URI` | **sim** | — | String de conexão. Ex.: `mongodb://127.0.0.1:27017/fluxo` ou `mongodb+srv://usuario:senha@cluster.xxxxx.mongodb.net/fluxo` |
 | `SESSION_TTL_HOURS` | não | `12` | Duração da sessão em horas |
 | `LOG_LEVEL` | não | `info` | `debug`, `info`, `warn` ou `error` |
+| `BRAPI_API_KEY` | não | — | Token da brapi para consultar cotações além de PETR4, MGLU3, VALE3 e ITUB4. |
 | `COOKIE_SECURE` | não | `true` em produção | `false` só para rodar o build de produção via HTTP (ex.: compose local) |
 | `ALLOW_DEMO_SEED` | não | — | `true` libera o `seed:demo` com `NODE_ENV=production` (não recomendado) |
 | `APP_PORT` / `MONGO_PORT` | não | `3000` / `27017` | Portas publicadas pelo `docker-compose.yml` |
@@ -173,6 +175,10 @@ obrigatória — não há chaves secretas a gerar: as sessões ficam no próprio
 
 **MongoDB Atlas:** crie um cluster, um usuário de banco e libere em *Network Access* o IP de onde a aplicação roda.
 Inclua o nome do banco no caminho da URI (`/fluxo`).
+
+**Cotações:** configure `BRAPI_API_KEY` em `.env.local` no desenvolvimento, no `.env` do Docker Compose ou nas
+variáveis de ambiente do provedor. A cotação pode ter atraso. Se estiver indisponível, a carteira exibe o valor
+atual informado no cadastro.
 
 ---
 
@@ -245,6 +251,7 @@ Detalhes adicionais em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | `creditcards` | name, institution, limit, closingDay, dueDay, color, defaultAccountId | (userId, archived) |
 | `debts` | name, creditor, kind, totalAmount, installmentsCount, installmentAmount, paidBefore, interestRate, contractDate, firstDueDate, accountId, status | (userId, status) |
 | `savingsboxes` | name, target, color, icon | (userId, archived) |
+| `investments` | name, kind, institution, ticker, quantity, averagePrice, investedAmount, currentAmount, startDate, maturityDate, liquidity, status, notes | (userId, status, kind) |
 | `goals` | name, description, target, startDate, targetDate, priority, category, status, savingsBoxId, contributions[] | (userId, status) |
 | `auditlogs` | entity, entityId, action, before, after | (userId, entity, entityId, createdAt) |
 | `attachments.*` (GridFS) | arquivo + metadata (userId, transactionId) | — |
@@ -355,6 +362,8 @@ As demais operações são **Server Actions** em `src/modules/*/actions.ts`.
 - **Compras no cartão** nascem como efetivadas (a obrigação existe) e consomem o limite até a fatura ser paga.
 - **Parcelas de dívida** são despesas pendentes na categoria "Dívidas"; parcelas pagas antes do cadastro entram no
   valor pago sem alterar saldos de conta.
+- **Investimentos** são acompanhados em uma carteira própria. O cadastro não gera movimentações e suas posições
+  não entram no patrimônio do Dashboard.
 - **Listagem de movimentações**: sem filtros, mostra até o fim do mês atual; lançamentos futuros ficam em
   "A pagar/receber" ou via filtro de datas.
 - **Insights** só aparecem com dados suficientes; durante um mês em andamento, comparações do tipo "gastou menos" são

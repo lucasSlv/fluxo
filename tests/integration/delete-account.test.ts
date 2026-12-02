@@ -9,6 +9,7 @@ import { createCard, createPurchase } from "@/modules/credit-cards/service";
 import { createDebt } from "@/modules/debts/service";
 import { createBox, moveBox } from "@/modules/savings/service";
 import { createGoal } from "@/modules/goals/service";
+import { createInvestment } from "@/modules/investments/service";
 import { createRecurrence } from "@/modules/recurring/service";
 import { setBudget } from "@/modules/budgets/service";
 import { deleteUserAccount } from "@/modules/settings/delete-account";
@@ -26,6 +27,7 @@ async function populated(email: string) {
   const { id: box } = await createBox(u, { name: "B", initialBalance: 500 });
   await moveBox(u, { boxId: box, accountId: acc, amount: 100, date: "2026-11-03", direction: "deposit" });
   await createGoal(u, { name: "G", target: 1000, startDate: "2026-11-01", savingsBoxId: box });
+  await createInvestment(u, { name: "CDB", kind: "fixed_income", investedAmount: 1000, currentAmount: 1100, startDate: "2026-11-01" });
   await createRecurrence(u, { kind: "expense", description: "R", amount: 100, categoryId: await cat("Lazer"), accountId: acc, frequency: "monthly", startDate: "2026-10-01", dueDay: 5 }, "UTC");
   await setBudget(u, { categoryId: await cat("Lazer"), month: "2026-11", limit: 1000 });
   await Session.create({ userId: u, tokenHash: `h-${email}`, expiresAt: new Date(Date.now() + 3600_000) });
